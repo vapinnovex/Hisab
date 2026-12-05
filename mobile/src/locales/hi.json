@@ -509,7 +509,6 @@
   "Day created": "दिन बनाया गया",
   "Hishob day details": "हिशोब दिन का विवरण",
   "Opening carried from": "शुरुआती नकदी यहाँ से आई",
-  ". Later corrections do not change this day’s opening automatically.": ". बाद के सुधार इस दिन की शुरुआत अपने आप नहीं बदलते।",
   "Closed by": "बंद किया",
   "Difference note:": "अंतर का नोट:",
   "Notes:": "नोट:",
@@ -1538,5 +1537,6 @@
   "The PC could not finish reading RadioSoft. Open Connection settings for the source error; imported bills remain available.": "PC RadioSoft पढ़ना पूरा नहीं कर सका। स्रोत की त्रुटि के लिए कनेक्शन सेटिंग खोलें; आयातित बिल उपलब्ध हैं।",
   "The latest-bills check finished. Older bills may still be catching up.": "नवीनतम बिलों की जाँच पूरी हुई। पुराने बिलों का आयात अभी चल सकता है।",
   "Connector version: {0}": "कनेक्टर संस्करण: {0}",
-  "PC source error: {0}": "PC स्रोत त्रुटि: {0}"
+  "PC source error: {0}": "PC स्रोत त्रुटि: {0}",
+  "{0} was closed again with {1}. Check this day’s opening cash.": "{0} को {1} के साथ फिर से बंद किया गया। इस दिन की शुरुआती नकदी जाँचें।"
 }
