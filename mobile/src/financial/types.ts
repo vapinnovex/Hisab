@@ -85,6 +85,7 @@ export type Day = Totals & {
   closed_by: Actor | null;
   closed_at: string | null;
   opening_source: { date: string; actual_closing_cash: string } | null;
+  opening_mismatch?: { date: string; actual_closing_cash: string } | null;
   transactions: Entry[];
   audit: Audit[];
   closing_snapshots: (Totals & {

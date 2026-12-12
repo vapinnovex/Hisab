@@ -573,8 +573,15 @@ export function HishobDetails({
             <Text style={styles.small}>
               {' '}
               {t('Opening carried from')} {day.opening_source.date}:{' '}
-              {money(day.opening_source.actual_closing_cash)}
-              {t('. Later corrections do not change this day’s opening automatically.')}{' '}
+              {money(day.opening_source.actual_closing_cash)}{' '}
+            </Text>
+          )}
+          {day.opening_mismatch && (
+            <Text style={styles.subtitle}>
+              {t('{0} was closed again with {1}. Check this day’s opening cash.', [
+                day.opening_mismatch.date,
+                money(day.opening_mismatch.actual_closing_cash),
+              ])}
             </Text>
           )}
           {day.closed_by && (

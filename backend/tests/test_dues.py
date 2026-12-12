@@ -189,8 +189,15 @@ def test_cancellation_racing_next_day_payment_cannot_commit_both(client, setup_s
     monkeypatch.setattr(hishob, "now", lambda: clock)
     base, url, day = start(client, setup_shop)
     source = day = entry(client, owner, url, day, "CREDIT_SALE", "100")
+    # The next day opens only after this one closes; reopening it lets the
+    # cancellation race the next day's payment.
+    closed = close(client, owner, url, day, "0", difference_note="Test count")
+    assert closed.status_code == 200, closed.text
     clock += timedelta(days=1)
     next_day = client.post(base + "/days", headers=owner, json={"opening_cash": "0"}).json()
+    day = client.post(
+        url + "/reopen", headers=owner, json={"revision": closed.json()["revision"], "reason": "Check bill"}
+    ).json()
     target = base + "/days/" + next_day["id"]
     barrier = Barrier(2)
     original = credit_rules.receipts_for

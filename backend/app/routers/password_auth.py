@@ -22,7 +22,7 @@ from ..password_schemas import (
 from ..passwords import hash_password, validate_password, verify_password
 from ..schemas import OTPRequest
 from ..security import current_identity, shop_access, staff_in_shop
-from ..shop_policy import permissions_for
+from ..shop_policy import foreign_login, permissions_for
 from ..web_session import browser_session
 from .auth import (
     NOT_ADDED,
@@ -286,6 +286,10 @@ def staff_request(body: OTPRequest, request: Request, db=Depends(get_db)):
 def staff_authority(db, actor, shop, target, user, initial=False):
     if actor["user_id"] == target["user_id"] or is_owner(db, user):
         raise HTTPException(403, "Use your own account settings or owner email recovery.")
+    if foreign_login(db, user, shop):
+        raise HTTPException(
+            403, "This login is also used at another owner's shop, so its password cannot be reset here."
+        )
     if actor["role"] == "OWNER":
         return
     permission = "add_workers" if initial else "reset_worker_passwords"

@@ -188,6 +188,9 @@ def test_real_dev_collections_are_separate_idempotent_and_source_read_only(clien
     assert result.json()["collection_events"][-1]["allocations"] == [
         {"method": "UNSPECIFIED", "amount_paise": 60000}
     ]
+    summary = client.get(path + "/bills?business_date=2026-11-03", headers=owner).json()["summary"]
+    assert summary["collected_paise"] == 100000
+    assert summary["method_totals"] == {"CASH": 40000, "UPI": 0, "CARD": 0, "UNSPECIFIED": 60000}
 
     db = client.app.state.db
     source = db.radiosoft_real_bills.find_one({"_id": bill_id})
@@ -326,6 +329,7 @@ def test_mapping_zero_directory_worker_isolation_and_frozen_history(client, setu
     assert send(client, auth, bill).status_code == 200
     report = client.get(path + "/worker-sales?start=2026-11-01&end=2026-11-05", headers=worker_auth).json()
     assert len(report["rows"]) == 2 and report["bill_adjustments"] == []
+    assert report["worker_names"] == {worker: "Asha"}
     assert not report["exact_net_sales_available"]
     assert client.get(path + "/bills", headers=worker_auth).status_code == 403
     assert (

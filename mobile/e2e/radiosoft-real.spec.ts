@@ -24,16 +24,14 @@ test('real preview owner confirms scope, pairs, sees negative bill and maps zero
   await page
     .getByRole('button', { name: 'Live RadioSoft bills & collections', exact: true })
     .click();
-  await page.getByRole('button', { name: 'Connection settings', exact: true }).click();
-  await expect(page.getByText('Tracking starts: 2026-11-03', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Connection', exact: true }).click();
+  await expect(page.getByLabel('Tracking starts: 2026-11-03', { exact: true })).toBeVisible();
   await page.getByLabel('Confirm source scope and tracking date').click();
   await page.getByRole('button', { name: 'Confirm setup', exact: true }).click();
-  await expect(page.getByText('Connection: UNPAIRED', { exact: true })).toBeVisible();
-  await expect(
-    page.getByText('PC is unpaired. Open Connection settings to pair it.'),
-  ).toBeVisible();
+  await expect(page.getByLabel('Status: Not paired', { exact: true })).toBeVisible();
+  await expect(page.getByText('PC is unpaired. Open the Connection tab to pair it.')).toBeVisible();
   const pairReply = page.waitForResponse('**/radiosoft-real/pairing');
-  await page.getByRole('button', { name: 'Create five-minute pairing code', exact: true }).click();
+  await page.getByRole('button', { name: 'Create pairing code', exact: true }).click();
   const { code } = await (await pairReply).json();
   expect(code).toMatch(/^[0-9]{8}$/);
   await expect(page.getByLabel('Pairing code', { exact: true })).toHaveText(
@@ -42,8 +40,7 @@ test('real preview owner confirms scope, pairs, sees negative bill and maps zero
   await expect(page.getByText('Enter this code on your shop PC.', { exact: true })).toBeVisible();
   await page.screenshot({ path: 'test-results/real-pairing.png', fullPage: true });
   await page.getByRole('button', { name: 'Bills', exact: true }).click();
-  await page.getByLabel('Bill date (YYYY-MM-DD)', { exact: true }).fill('2026-11-03');
-  await page.getByRole('button', { name: 'Find bills', exact: true }).click();
+  await page.getByLabel('Bill date', { exact: true }).fill('2026-11-03');
   await expect(
     page.getByText('No imported bills for this date yet.', { exact: true }),
   ).toBeVisible();
@@ -70,7 +67,7 @@ test('real preview owner confirms scope, pairs, sees negative bill and maps zero
         .getByText(
           healthStatus === 'OK'
             ? 'Waiting for the first successful source read.'
-            : 'Source read failed or is incomplete. Open Connection settings for details.',
+            : 'Source read failed or is incomplete. Open the Connection tab for details.',
         )
         .first(),
     ).toBeVisible();
@@ -181,16 +178,16 @@ test('real preview owner confirms scope, pairs, sees negative bill and maps zero
   ).toBeTruthy();
   const secondBill = page.getByTestId('real-bill-card-2');
   await expect(secondBill).toBeVisible({ timeout: 25000 });
-  await expect(page.getByText('RadioSoft totals for selected date', { exact: true })).toBeVisible();
+  await expect(page.getByText('RadioSoft bill total', { exact: true })).toBeVisible();
   await expect(page.getByText('₹39.00', { exact: true })).toBeVisible();
   const billOrder = await page
     .locator('[data-testid^="real-bill-card-"]')
     .evaluateAll((cards) => cards.map((card) => card.getAttribute('data-testid')));
   expect(billOrder).toEqual(['real-bill-card-2', 'real-bill-card-1']);
-  await secondBill.getByRole('button', { name: 'Split', exact: true }).click();
+  await secondBill.getByRole('button', { name: 'Split payment', exact: true }).click();
   await secondBill.getByLabel('Cash amount', { exact: true }).fill('10');
   await secondBill.getByLabel('UPI amount', { exact: true }).fill('15');
-  await secondBill.getByRole('button', { name: 'Record partial / full collection' }).click();
+  await secondBill.getByRole('button', { name: 'Record payment', exact: true }).click();
   await expect(secondBill.getByText('Partially paid', { exact: true })).toBeVisible({
     timeout: 15000,
   });
@@ -200,21 +197,21 @@ test('real preview owner confirms scope, pairs, sees negative bill and maps zero
     timeout: 15000,
   });
   await expect(
-    billDialog.getByText('Source payable ₹100.00 · Recorded ₹25.00 · Remaining ₹75.00', {
+    billDialog.getByLabel('Bill amount ₹100.00 · Collected ₹25.00 · Pending ₹75.00', {
       exact: true,
     }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Close bill', exact: true }).click();
   await secondBill.getByRole('button', { name: 'UPI', exact: true }).click();
   await secondBill.getByRole('button', { name: 'Use full balance', exact: true }).click();
-  await expect(secondBill.getByLabel('Collection amount', { exact: true })).toHaveValue('75.00');
-  await secondBill.getByRole('button', { name: 'Record partial / full collection' }).click();
+  await expect(secondBill.getByLabel('Receiving now', { exact: true })).toHaveValue('75.00');
+  await secondBill.getByRole('button', { name: 'Record payment', exact: true }).click();
   await expect(secondBill.getByText('Paid', { exact: true })).toBeVisible({ timeout: 15000 });
   await secondBill.getByRole('button', { name: 'Open bill 2', exact: true }).click();
   const paidBillDialog = page.getByRole('dialog');
   await expect(paidBillDialog.getByText('Paid', { exact: true })).toBeVisible();
   await expect(
-    paidBillDialog.getByText('Source payable ₹100.00 · Recorded ₹100.00 · Remaining ₹0.00', {
+    paidBillDialog.getByLabel('Bill amount ₹100.00 · Collected ₹100.00 · Pending ₹0.00', {
       exact: true,
     }),
   ).toBeVisible();
@@ -241,38 +238,73 @@ test('real preview owner confirms scope, pairs, sees negative bill and maps zero
   ).toBeTruthy();
   const thirdBill = page.getByTestId('real-bill-card-3');
   await expect(thirdBill).toBeVisible({ timeout: 15000 });
-  await thirdBill.getByRole('button', { name: 'Mark paid without method' }).click();
+  // Marking paid without a method is a deliberate exception, so it lives in the bill sheet.
+  await expect(thirdBill.getByRole('button', { name: 'Mark paid without method' })).toHaveCount(0);
+  await thirdBill.getByRole('button', { name: 'Open bill 3', exact: true }).click();
+  const thirdDialog = page.getByRole('dialog');
+  await thirdDialog.getByRole('button', { name: 'Mark paid without method' }).click();
+  await expect(
+    thirdDialog.getByText('Marked paid · method not recorded', { exact: true }),
+  ).toBeVisible({ timeout: 15000 });
+  // The method can be assigned later without changing the amount.
+  await thirdDialog.getByRole('button', { name: 'Assign payment method', exact: true }).click();
+  await thirdDialog.getByRole('button', { name: 'UPI', exact: true }).click();
+  await thirdDialog
+    .getByLabel('How was this confirmed?', { exact: true })
+    .fill('Checked UPI app statement');
+  await thirdDialog.getByRole('button', { name: 'Save method', exact: true }).click();
+  await expect(thirdDialog.getByText('UPI ₹50.00', { exact: true })).toBeVisible({
+    timeout: 15000,
+  });
+  await page.getByRole('button', { name: 'Close bill', exact: true }).click();
   await expect(thirdBill.getByText('Paid', { exact: true })).toBeVisible({ timeout: 15000 });
   await page.screenshot({ path: 'test-results/real-bills.png', fullPage: true });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.screenshot({ path: 'test-results/real-bills-1280.png', fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Open bill 1', exact: true }).click();
   await expect(
-    page.getByText('RadioSoft salesperson: 0 · Zero salesperson', { exact: true }),
+    page.getByText('Sold by Zero salesperson · RadioSoft code 0', { exact: true }),
   ).toBeVisible();
   await page.screenshot({ path: 'test-results/real-bill-detail.png', fullPage: true });
   await page.getByRole('button', { name: 'Close bill', exact: true }).click();
-  await page.getByRole('button', { name: 'Manage links', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Staff links', exact: true }).first().click();
   await page.getByRole('button', { name: 'Link to staff', exact: true }).click();
   await page.getByLabel('Search staff', { exact: true }).fill('Mapped');
   await page.getByRole('button', { name: /^Mapped worker ·/ }).click();
+  await expect(page.getByText('Not linked yet', { exact: true })).toBeVisible();
+  await page.screenshot({ path: 'test-results/real-link-editor.png', fullPage: true });
   await page.getByRole('button', { name: 'Save link', exact: true }).click();
   await expect(
     page.getByText('No salespeople need linking. New source entries will appear here.', {
       exact: true,
     }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Linked', exact: true }).click();
+  await page.getByRole('button', { name: /^Link status: Linked/ }).click();
   await expect(page.getByText('Mapped worker', { exact: true })).toBeVisible();
   await page.screenshot({ path: 'test-results/real-links.png', fullPage: true });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.screenshot({ path: 'test-results/real-links-1280.png', fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole('button', { name: 'Record payment', exact: true })).toHaveCount(0);
+  // Bill 1 arrived before the link, so its item stays uncredited (attribution is frozen).
+  await page.getByRole('button', { name: 'Sales by staff', exact: true }).click();
+  await page.getByRole('button', { name: 'Custom range', exact: true }).click();
+  await page.getByLabel('From', { exact: true }).fill('2026-11-03');
+  await page.getByLabel('To', { exact: true }).fill('2026-11-03');
+  await expect(
+    page.getByRole('button', { name: 'Zero salesperson · ₹1739.00', exact: true }),
+  ).toBeVisible();
+  await page.screenshot({ path: 'test-results/real-sales.png', fullPage: true });
   await page.getByRole('button', { name: /back/i }).first().click();
   await page
     .getByRole('button', { name: 'Live RadioSoft bills & collections', exact: true })
     .click();
-  await page.getByRole('button', { name: 'Connection settings', exact: true }).click();
+  await page.getByRole('button', { name: 'Connection', exact: true }).click();
   await page.getByRole('button', { name: 'Stop and revoke connector', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Confirm revoke', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Confirm revoke', exact: true }).click();
-  await expect(page.getByText('Connection: DISABLED', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Status: Stopped', { exact: true })).toBeVisible();
 });
 
 test('status failure stays visible, retries, and access rejection hides protected data', async ({
@@ -303,8 +335,8 @@ test('status failure stays visible, retries, and access rejection hides protecte
   await page
     .getByRole('button', { name: 'Live RadioSoft bills & collections', exact: true })
     .click();
-  await page.getByRole('button', { name: 'Connection settings', exact: true }).click();
-  await expect(page.getByText('Tracking starts: 2026-11-03', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Connection', exact: true }).click();
+  await expect(page.getByLabel('Tracking starts: 2026-11-03', { exact: true })).toBeVisible();
   failure = 503;
   await page.getByRole('button', { name: 'Refresh connection', exact: true }).click();
   await expect(
@@ -314,13 +346,13 @@ test('status failure stays visible, retries, and access rejection hides protecte
   ).toBeVisible();
   failure = 0;
   await page.getByRole('button', { name: 'Refresh connection', exact: true }).click();
-  await expect(page.getByText('Tracking starts: 2026-11-03', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Tracking starts: 2026-11-03', { exact: true })).toBeVisible();
   failure = 403;
   await page.getByRole('button', { name: 'Refresh connection', exact: true }).click();
   await expect(
     page.getByText('RadioSoft preview access was rejected. No preview data is shown.'),
   ).toBeVisible();
-  await expect(page.getByText('Tracking starts: 2026-11-03', { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('Tracking starts: 2026-11-03', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Confirm setup', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: /back/i }).first().click();
   await expect(
@@ -366,20 +398,13 @@ test('Today follows the shop date; PC failures show diagnostics without hiding i
   await page
     .getByRole('button', { name: 'Live RadioSoft bills & collections', exact: true })
     .click();
-  await expect(page.getByLabel('Bill date (YYYY-MM-DD)', { exact: true })).toHaveValue(
-    '2026-11-09',
-  );
+  await expect(page.getByLabel('Bill date', { exact: true })).toHaveValue('2026-11-09');
   await page.clock.setSystemTime(new Date('2026-11-09T18:30:01Z'));
-  await expect(page.getByLabel('Bill date (YYYY-MM-DD)', { exact: true })).toHaveValue(
-    '2026-11-10',
-  );
+  await expect(page.getByLabel('Bill date', { exact: true })).toHaveValue('2026-11-10');
   // A deliberately selected old day stays put while Today rolls forward.
-  await page.getByLabel('Bill date (YYYY-MM-DD)', { exact: true }).fill('2026-11-03');
-  await page.getByRole('button', { name: 'Find bills', exact: true }).click();
+  await page.getByLabel('Bill date', { exact: true }).fill('2026-11-03');
   await page.clock.setSystemTime(new Date('2026-11-10T18:30:01Z'));
-  await expect(page.getByLabel('Bill date (YYYY-MM-DD)', { exact: true })).toHaveValue(
-    '2026-11-03',
-  );
+  await expect(page.getByLabel('Bill date', { exact: true })).toHaveValue('2026-11-03');
   const reply = page.waitForResponse(
     (response) => response.url() === base + '/refresh' && response.request().method() === 'POST',
   );
@@ -398,7 +423,7 @@ test('Today follows the shop date; PC failures show diagnostics without hiding i
   expect(health.ok()).toBeTruthy();
   await expect(
     page.getByText(
-      'The PC could not finish reading RadioSoft. Open Connection settings for the source error; imported bills remain available.',
+      'The PC could not finish reading RadioSoft. Open the Connection tab for the source error; imported bills remain available.',
       { exact: true },
     ),
   ).toBeVisible({ timeout: 8000 });
@@ -407,7 +432,7 @@ test('Today follows the shop date; PC failures show diagnostics without hiding i
       exact: true,
     }),
   ).toHaveCount(0);
-  await page.getByRole('button', { name: 'Connection settings', exact: true }).click();
-  await expect(page.getByText('PC source error: SQLSTATE_28000', { exact: true })).toBeVisible();
-  await expect(page.getByText('Connector version: 0.3.0', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Connection', exact: true }).click();
+  await expect(page.getByLabel('PC source error: SQLSTATE_28000', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Connector version: 0.3.0', { exact: true })).toBeVisible();
 });

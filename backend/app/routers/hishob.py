@@ -94,6 +94,11 @@ def audit(day, action, who, before, after, reason=""):
     )
 
 
+class StaleDay(HTTPException):
+    def __init__(self):
+        super().__init__(409, "This day changed on another device. Refresh and try again.")
+
+
 def save(db, day, revision):
     day["updated_at"] = now()
     day["revision"] = revision + 1
@@ -111,7 +116,7 @@ def save(db, day, revision):
             409, "A payment or cancellation was recorded at the same time. Refresh before trying again."
         )
     if not result.modified_count:
-        raise HTTPException(409, "This day changed on another device. Refresh and try again.")
+        raise StaleDay()
     return serialize(day)
 
 
@@ -162,6 +167,10 @@ def create_day(shop_id: str, body: DayCreate, identity=Depends(current_identity)
             raise HTTPException(403, "Ask the owner to open this missed day before adding entries.")
         if len(body.reason) < 2:
             raise HTTPException(422, "Add a reason for opening this missed day.")
+    if db.hishob_days.find_one({"shop_id": shop_id, "date": {"$lt": str(target)}, "status": "OPEN"}):
+        raise HTTPException(
+            409, "Close the earlier open Hishob day first. Its closing cash becomes this day's opening cash."
+        )
     previous = prior_closed(db, shop_id, target)
     suggested = previous["actual_closing_cash"] if previous else None
     if body.opening_cash is None and suggested is None:
@@ -422,6 +431,7 @@ def update_opening(
     check_open(day, body.revision)
     before = {"opening_cash": day["opening_cash"]}
     day["opening_cash"] = paise(body.opening_cash)
+    day.pop("opening_mismatch", None)
     calculate(day)
     audit(
         day,
@@ -459,33 +469,40 @@ def add_transaction(
     shop_id: str, day_id: str, body: TransactionCreate, identity=Depends(current_identity), db=Depends(get_db)
 ):
     member, _ = access(db, shop_id, identity, "add_hishob_transactions")
-    day = get_day(db, shop_id, day_id)
-    values = transaction_values(body, day)
-    existing = next((t for t in day["transactions"] if t["id"] == body.request_id), None)
-    if existing:
-        if {"payment_method": "CASH", "customer_name": "", **existing["original"]} != values or existing[
-            "created_by"
-        ]["user_id"] != identity.user["_id"]:
-            raise HTTPException(409, "This transaction reference was already used.")
-        return serialize(day)
-    check_open(day, body.revision)
-    who = actor(identity, member)
-    entry = {
-        "id": body.request_id,
-        "shop_id": shop_id,
-        "hishob_id": day_id,
-        "date": day["date"],
-        **values,
-        "original": values,
-        "created_by": who,
-        "created_at": now(),
-        "updated_at": now(),
-        "deleted": False,
-    }
-    day["transactions"].append(entry)
-    calculate(day)
-    audit(day, "ADD_TRANSACTION", who, None, entry)
-    return save(db, day, body.revision)
+    # Adding never edits another entry, so a revision bumped by another device is no
+    # conflict: re-read and append again. request_id keeps retries idempotent.
+    for attempt in range(5):
+        day = get_day(db, shop_id, day_id)
+        values = transaction_values(body, day)
+        existing = next((t for t in day["transactions"] if t["id"] == body.request_id), None)
+        if existing:
+            if {"payment_method": "CASH", "customer_name": "", **existing["original"]} != values or existing[
+                "created_by"
+            ]["user_id"] != identity.user["_id"]:
+                raise HTTPException(409, "This transaction reference was already used.")
+            return serialize(day)
+        check_open(day, day["revision"])
+        who = actor(identity, member)
+        entry = {
+            "id": body.request_id,
+            "shop_id": shop_id,
+            "hishob_id": day_id,
+            "date": day["date"],
+            **values,
+            "original": values,
+            "created_by": who,
+            "created_at": now(),
+            "updated_at": now(),
+            "deleted": False,
+        }
+        day["transactions"].append(entry)
+        calculate(day)
+        audit(day, "ADD_TRANSACTION", who, None, entry)
+        try:
+            return save(db, day, day["revision"])
+        except StaleDay:
+            if attempt == 4:
+                raise
 
 
 @router.patch("/days/{day_id}/transactions/{transaction_id}")
@@ -541,6 +558,58 @@ def delete_transaction(
     calculate(day)
     audit(day, "DELETE_TRANSACTION", actor(identity, member), before, entry, body.reason)
     return save(db, day, body.revision)
+
+
+def carry_forward(db, day, who):
+    """After a close, keep the next day's opening cash in step with this closing.
+
+    An open next day that took the carried amount is updated, with an audit entry.
+    Otherwise (closed next day, or an opening someone changed by hand) the next day
+    is flagged with opening_mismatch until its opening matches or is set again.
+    """
+    closing = day["actual_closing_cash"]
+    for _ in range(3):
+        following = db.hishob_days.find_one(
+            {"shop_id": day["shop_id"], "date": {"$gt": day["date"]}}, sort=[("date", 1)]
+        )
+        if not following:
+            return
+        following = hydrate(following)
+        revision = following["revision"]
+        source = following.get("opening_source") or {}
+        carried = source.get("day_id") == day["_id"] and following["opening_cash"] == source.get(
+            "actual_closing_cash"
+        )
+        if following["opening_cash"] == closing:
+            if not following.get("opening_mismatch"):
+                return
+            following.pop("opening_mismatch")
+        elif following["status"] == "OPEN" and carried:
+            before = {"opening_cash": following["opening_cash"]}
+            following["opening_cash"] = closing
+            following["opening_source"] = {
+                "day_id": day["_id"],
+                "date": day["date"],
+                "revision": day["revision"],
+                "actual_closing_cash": closing,
+            }
+            following.pop("opening_mismatch", None)
+            calculate(following)
+            audit(
+                following,
+                "CARRY_OPENING",
+                who,
+                before,
+                {"opening_cash": closing},
+                f"{day['date']} was closed again",
+            )
+        else:
+            following["opening_mismatch"] = {"date": day["date"], "actual_closing_cash": closing}
+        try:
+            save(db, following, revision)
+            return
+        except StaleDay:
+            continue
 
 
 @router.post("/days/{day_id}/close")
@@ -707,7 +776,9 @@ def close_day(
         },
         body.difference_note,
     )
-    return save(db, day, body.revision)
+    result = save(db, day, body.revision)
+    carry_forward(db, day, actor(identity, member))
+    return result
 
 
 @router.post("/days/{day_id}/reopen")

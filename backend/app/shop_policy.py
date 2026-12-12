@@ -90,3 +90,20 @@ def attendance_permissions(actor, shop, target):
 def require_attendance_permission(actor, shop, target, action):
     if not attendance_permissions(actor, shop, target)[action]:
         raise HTTPException(403, "Only your owner can authorise this attendance action.")
+
+
+def foreign_login(db, user, shop):
+    """True when a login may belong to someone outside this shop owner's business.
+
+    Such a login has a membership in a shop with another owner, or a password with no
+    history in any of this owner's shops. Linking it without the person's consent, or
+    approving its password from here, would let one owner take over another shop's staff.
+    """
+    if not user:
+        return False
+    seen = False
+    for other in db.memberships.find({"user_id": user["_id"]}, {"shop_id": 1}):
+        if not db.shops.find_one({"_id": other["shop_id"], "created_by": shop.get("created_by")}, {"_id": 1}):
+            return True
+        seen = True
+    return bool(user.get("password_hash")) and not seen

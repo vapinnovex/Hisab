@@ -13,7 +13,7 @@ from ..schemas import (
     WorkerUpdate,
 )
 from ..security import current_identity, require_owner, shop_access, worker_in_shop
-from ..shop_policy import require_permission, settings_for, shop_view
+from ..shop_policy import foreign_login, require_permission, settings_for, shop_view
 from ..staff import initial_reference
 
 router = APIRouter(prefix="/shops", tags=["Shops and workers"])
@@ -107,6 +107,10 @@ def add_worker(shop_id: str, body: WorkerCreate, identity=Depends(current_identi
     # Existing phone-based creation remains compatible. A phone-less profile has
     # no user/account; later contact edits cannot grant account access.
     user = ensure_user(db, body.mobile) if body.mobile else None
+    if foreign_login(db, user, shop):
+        # Never attach someone else's login without consent: keep a profile with the
+        # number, and they accept the setup code by proving their own password.
+        user = None
     from ..radiosoft import digest
 
     payload = body.model_dump(mode="json", exclude={"request_id"})
@@ -120,6 +124,7 @@ def add_worker(shop_id: str, body: WorkerCreate, identity=Depends(current_identi
         "_id": membership_id,
         "shop_id": shop_id,
         "user_id": user["_id"] if user else None,
+        **({"contact_mobile": body.mobile} if body.mobile and not user else {}),
         "role": "WORKER",
         "name": body.name,
         "active": True,
@@ -219,6 +224,11 @@ def add_manager(shop_id: str, body: ManagerCreate, identity=Depends(current_iden
     _, shop = shop_access(shop_id, db, identity, {"OWNER"})
     salary = initial_reference(body.salary) if body.salary else None
     user = ensure_user(db, body.mobile)
+    if foreign_login(db, user, shop):
+        raise HTTPException(
+            409,
+            "This number already has a login at another owner's shop, so it cannot be added as a manager.",
+        )
     if db.memberships.find_one(
         {"shop_id": shop_id, "user_id": user["_id"], "role": {"$in": ["MANAGER", "ADMIN"]}}
     ):
@@ -245,13 +255,19 @@ def add_manager(shop_id: str, body: ManagerCreate, identity=Depends(current_iden
 def edit_manager(
     shop_id: str, manager_id: str, body: ManagerUpdate, identity=Depends(current_identity), db=Depends(get_db)
 ):
-    shop_access(shop_id, db, identity, {"OWNER"})
+    _, shop = shop_access(shop_id, db, identity, {"OWNER"})
     if body.salary is not None:
         raise HTTPException(422, "Use the staff page to change reference salary.")
     query = {"_id": manager_id, "shop_id": shop_id, "role": {"$in": ["MANAGER", "ADMIN"]}}
-    if not db.memberships.find_one(query):
+    current = db.memberships.find_one(query)
+    if not current:
         raise HTTPException(404, "Manager not found in this shop")
     user = ensure_user(db, body.mobile)
+    if user["_id"] != current.get("user_id") and foreign_login(db, user, shop):
+        raise HTTPException(
+            409,
+            "This number already has a login at another owner's shop, so it cannot be added as a manager.",
+        )
     if db.memberships.find_one(
         {
             "_id": {"$ne": manager_id},

@@ -477,7 +477,10 @@ def test_owner_opens_missed_day_with_audit_and_manager_can_fill(client, setup_sh
         ).status_code
         == 200
     )
-    assert client.get(base + f"/days/{later['id']}", headers=owner).json() == later
+    # Closing the missed day never rewrites the later day; it flags the gap instead.
+    flagged = client.get(base + f"/days/{later['id']}", headers=owner).json()
+    assert flagged["opening_cash"] == later["opening_cash"]
+    assert flagged["opening_mismatch"] == {"date": missed_date, "actual_closing_cash": "150.00"}
     for invalid in [str((start - timedelta(days=1)).date()), str((start + timedelta(days=3)).date())]:
         assert (
             client.get(base + "/day-context", headers=owner, params={"for_date": invalid}).status_code == 422
