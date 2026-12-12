@@ -864,6 +864,13 @@ def bills(
         "outstanding_paise": sum(
             max(row["collection_outstanding_paise"] or 0, 0) for row in views if row["collection_eligible"]
         ),
+        # Same population as collected_paise, so the methods always add up to it.
+        "method_totals": {
+            method: sum(
+                row["collection_method_totals"][method] for row in views if row["collection_eligible"]
+            )
+            for method in REAL_COLLECTION_METHODS
+        },
     }
     matching = [
         row
@@ -1019,8 +1026,18 @@ def worker_sales(
                     "allocation_status": "UNVALIDATED",
                 }
             )
+    # Hishob staff names for credited rows, so viewers without mapping access see who was credited.
+    credited = sorted({row["worker_id"] for row in rows if row["worker_id"]})
+    members = list(db.memberships.find({"_id": {"$in": credited}, "shop_id": shop_id}, {"_id": 1, "name": 1}))
+    profiles = {
+        p["membership_id"]: p.get("name", "")
+        for p in db.worker_profiles.find(
+            {"membership_id": {"$in": credited}}, {"membership_id": 1, "name": 1}
+        )
+    }
     return {
         "rows": rows,
+        "worker_names": {m["_id"]: profiles.get(m["_id"]) or m.get("name") or "" for m in members},
         "bill_adjustments": adjustments,
         "exact_net_sales_available": False,
         "collections_included": False,

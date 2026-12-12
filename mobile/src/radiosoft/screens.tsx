@@ -1,7 +1,6 @@
 import { moneyTones } from '../components/moneyTone';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, TextInput, TextInputProps, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ApiError } from '../api';
@@ -10,6 +9,7 @@ import { useAction, useResource } from '../hooks';
 import { t } from '../i18n';
 import { Routes } from '../types';
 import { useUnsavedChanges } from '../pwa';
+import { CompactButton, CounterField } from './kit';
 import {
   Button,
   Card,
@@ -123,71 +123,6 @@ function parseAmount(value: string) {
     throw new Error(t('Enter a valid amount with up to two decimal places.'));
   const [whole, fraction = ''] = value.split('.');
   return Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
-}
-
-function CounterField({
-  label,
-  searchIcon = false,
-  trailing,
-  ...props
-}: TextInputProps & { label: string; searchIcon?: boolean; trailing?: React.ReactNode }) {
-  return (
-    <View>
-      <Text style={styles.label}>{label}</Text>
-      <View style={[searchIcon && radioStyles.searchField, !!trailing && radioStyles.amountInput]}>
-        {searchIcon && <Ionicons name="search-outline" size={20} color={colors.muted} />}
-        <TextInput
-          {...props}
-          accessibilityLabel={label}
-          style={[
-            styles.input,
-            searchIcon && radioStyles.searchInput,
-            !!trailing && { flex: 1, minWidth: 0, borderWidth: 0, paddingVertical: 11 },
-          ]}
-          placeholderTextColor="#8D9A94"
-        />
-        {trailing}
-      </View>
-    </View>
-  );
-}
-
-function CompactButton({
-  title,
-  onPress,
-  disabled = false,
-  expanded,
-  selected,
-  subtle = false,
-  displayTitle,
-}: {
-  title: string;
-  onPress: () => void;
-  disabled?: boolean;
-  expanded?: boolean;
-  selected?: boolean;
-  subtle?: boolean;
-  displayTitle?: string;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      accessibilityState={{ disabled, selected, ...(expanded === undefined ? {} : { expanded }) }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        radioStyles.compactButton,
-        subtle && { backgroundColor: 'transparent', paddingHorizontal: 6, paddingVertical: 4 },
-        selected && radioStyles.selectedButton,
-        { opacity: disabled ? 0.45 : pressed ? 0.7 : 1 },
-      ]}
-    >
-      <Text style={[radioStyles.buttonText, selected && { color: colors.white }]}>
-        {displayTitle || title}
-      </Text>
-    </Pressable>
-  );
 }
 
 function FreshnessView({
@@ -1441,34 +1376,7 @@ export function RadioSoftBills() {
 const radioStyles = StyleSheet.create({
   billGrid: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 12 },
   billCard: { padding: 14, gap: 8, borderRadius: 18 },
-  amountInput: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 12,
-    backgroundColor: colors.white,
-    paddingRight: 8,
-  },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  searchField: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.white,
-    paddingLeft: 14,
-  },
-  searchInput: {
-    flex: 1,
-    minWidth: 0,
-    borderWidth: 0,
-    backgroundColor: 'transparent',
-    paddingLeft: 0,
-  },
-  selectedButton: { backgroundColor: colors.green },
   totals: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -1480,15 +1388,6 @@ const radioStyles = StyleSheet.create({
   totalCell: { flexGrow: 1, flexBasis: '40%', gap: 6 },
   totalAmount: { fontSize: 22, fontWeight: '700', color: colors.ink },
   itemLine: { borderBottomWidth: 1, borderBottomColor: colors.line, paddingBottom: 8, gap: 4 },
-  compactButton: {
-    minHeight: 44,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    justifyContent: 'center',
-    alignSelf: 'flex-start',
-    borderRadius: 10,
-    backgroundColor: colors.mint,
-  },
   buttonText: { fontSize: 13, fontWeight: '600', color: colors.green },
   syncPanel: { gap: 6, paddingVertical: 4 },
   syncLabel: { flexDirection: 'row', alignItems: 'center', gap: 8 },
