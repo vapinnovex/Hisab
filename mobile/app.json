@@ -33,6 +33,14 @@
           "resizeMode": "contain",
           "backgroundColor": "#FAF8F2"
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Hishob uses your photos to attach supplier bills and LR copies to goods received.",
+          "cameraPermission": "Hishob uses the camera to photograph supplier bills and LR copies for goods received, and for face attendance.",
+          "microphonePermission": false
+        }
       ]
     ],
     "scheme": "hishob"

@@ -18,6 +18,7 @@ from .routers import (
     auth,
     dues,
     face,
+    goods,
     hishob,
     password_auth,
     radiosoft,
@@ -161,6 +162,7 @@ def create_app(settings: Settings = None):
     app.include_router(staff.router, prefix="/api")
     app.include_router(hishob.router, prefix="/api")
     app.include_router(dues.router, prefix="/api")
+    app.include_router(goods.router, prefix="/api")
     app.include_router(attendance.router, prefix="/api")
     app.include_router(face.router, prefix="/api")
     app.include_router(radiosoft.router, prefix="/api")
