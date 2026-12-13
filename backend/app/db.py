@@ -24,6 +24,11 @@ def get_db(request: Request):
 
 
 def create_indexes(db):
+    db.goods_receipts.create_index([("shop_id", 1), ("request_id", 1)], unique=True)
+    db.goods_receipts.create_index([("shop_id", 1), ("deleted", 1), ("received_on", -1), ("created_at", -1)])
+    db.goods_receipts.create_index([("shop_id", 1), ("lr_key", 1)])
+    db.goods_photos.create_index([("shop_id", 1), ("request_id", 1)], unique=True)
+    db.goods_photos.create_index("expires_at", expireAfterSeconds=0)
     db.radiosoft_pair_limits.create_index("expires_at", expireAfterSeconds=0)
     db.radiosoft_real_integrations.create_index("credential_hash", unique=True, sparse=True)
     db.radiosoft_real_integrations.create_index("pairing.code_hash", unique=True, sparse=True)

@@ -411,6 +411,51 @@ function SettingsForm({ initial }: { initial: ShopSettings }) {
             </>
           )}
         </Card>
+        <Card>
+          <SectionHeading
+            title={t('Goods received')}
+            icon="cube-outline"
+            description={t(
+              'A register of supplier deliveries: date, transporter, LR number, parcels and bill photos.',
+            )}
+          />
+          <View style={local.permission}>
+            <View style={{ flex: 1, gap: 5 }}>
+              <Text style={local.optionTitle}>{t('Enable goods received')}</Text>
+              <Text style={styles.small}>
+                {t(
+                  'Adds Goods received to the home screen. It is a record of arrivals only and does not change stock, the cashbook or supplier dues. Turning it off hides the register; saved deliveries are kept.',
+                )}
+              </Text>
+            </View>
+            <Switch
+              accessibilityLabel={t('Enable goods received')}
+              value={settings.goods_received_enabled}
+              disabled={action.busy}
+              onValueChange={(goods_received_enabled) => change({ goods_received_enabled })}
+              trackColor={{ false: '#D4DCD5', true: colors.green }}
+            />
+          </View>
+          {settings.goods_received_enabled && (
+            <View style={local.permission}>
+              <View style={{ flex: 1, gap: 5 }}>
+                <Text style={local.optionTitle}>{t('Managers record deliveries')}</Text>
+                <Text style={styles.small}>
+                  {t(
+                    'Managers can record deliveries and edit the ones they recorded. Only the owner can delete a delivery. Workers never see this register.',
+                  )}
+                </Text>
+              </View>
+              <Switch
+                accessibilityLabel={t('Managers can record deliveries')}
+                value={settings.manager_can_record_goods}
+                disabled={action.busy}
+                onValueChange={(manager_can_record_goods) => change({ manager_can_record_goods })}
+                trackColor={{ false: '#D4DCD5', true: colors.green }}
+              />
+            </View>
+          )}
+        </Card>
         <View style={{ gap: 5 }}>
           <Text style={styles.heading}>{t('Team permissions')}</Text>
           <Text style={styles.small}>

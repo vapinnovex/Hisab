@@ -59,6 +59,9 @@ def permissions_for(membership, shop):
         "reset_worker_passwords": owner or (manager and config["manager_can_reset_worker_passwords"]),
         "add_workers": owner or (manager and config["manager_can_add_workers"]),
         "edit_workers": owner or (manager and config["manager_can_edit_workers"]),
+        "record_goods": config["goods_received_enabled"]
+        and (owner or (manager and config["manager_can_record_goods"])),
+        "delete_goods": config["goods_received_enabled"] and owner,
         "manage_managers": owner,
         "manage_settings": owner,
         "view_own_attendance": config["attendance_enabled"]

@@ -25,6 +25,7 @@ import {
 } from './src/screens/OwnerScreens';
 import { MyAttendance, WorkerHistory } from './src/screens/AttendanceScreens';
 import { WorkerDashboard } from './src/screens/WorkerScreens';
+import { GoodsDetailScreen, GoodsEntryScreen, GoodsReceivedScreen } from './src/goods/screens';
 import {
   Profile,
   OwnerProfile,
@@ -146,6 +147,13 @@ function SectionStack({ root }: { root: keyof TabRoutes }) {
             </>
           )}
           {root !== 'Hishob' && <Stack.Screen name="RadioSoftBills" component={RadioSoftBills} />}
+          {root !== 'Hishob' && selected!.permissions.record_goods && (
+            <>
+              <Stack.Screen name="GoodsReceived" component={GoodsReceivedScreen} />
+              <Stack.Screen name="GoodsEntry" component={GoodsEntryScreen} />
+              <Stack.Screen name="GoodsDetail" component={GoodsDetailScreen} />
+            </>
+          )}
           {root !== 'Hishob' && session!.role === 'OWNER' && (
             <Stack.Screen name="RadioSoftSetup" component={RadioSoftSetup} />
           )}

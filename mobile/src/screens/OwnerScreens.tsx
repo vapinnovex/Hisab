@@ -30,6 +30,7 @@ import {
 import { useAction, useResource } from '../hooks';
 import { RadioSoftEntry } from '../radiosoft/screens';
 import { RealRadioSoftEntry } from '../radiosoft/real';
+import { GoodsHomeCard } from '../goods/screens';
 import { AttendanceEntry, OwnerToday, Routes, Shop, Status, Worker } from '../types';
 import { matchesPerson, SearchField } from '../components/ListControls';
 import { PhoneField } from '../components/PhoneField';
@@ -232,6 +233,15 @@ export function OwnerDashboard() {
       icon: 'scan-outline',
       onPress: () => navigation.navigate('FaceAttendance'),
     },
+    ...(selected!.permissions.record_goods
+      ? [
+          {
+            title: t('Record delivery'),
+            icon: 'cube-outline' as const,
+            onPress: () => navigation.navigate('GoodsEntry', undefined),
+          },
+        ]
+      : []),
     {
       title: t('Manage workers'),
       icon: 'people-outline',
@@ -384,6 +394,7 @@ export function OwnerDashboard() {
           <Ionicons name="chevron-forward" size={20} color={colors.green} />
         </Pressable>
       )}
+      <GoodsHomeCard />
       <View style={{ gap: 12 }}>
         <Text style={styles.heading}>{t('Quick actions')}</Text>
         <View style={homeStyles.shortcutGrid}>

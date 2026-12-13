@@ -289,3 +289,14 @@ This bill is historical, changed, or has an ineligible source amount|यह ब�
 This login is also used at another owner's shop, so its password cannot be reset here.|यह लॉगिन किसी दूसरे मालिक की दुकान में भी इस्तेमाल होता है, इसलिए इसका पासवर्ड यहाँ से रीसेट नहीं हो सकता।|हे लॉगिन दुसऱ्या मालकाच्या दुकानातही वापरले जाते, त्यामुळे त्याचा पासवर्ड इथून रीसेट करता येत नाही.
 This number already has a login at another owner's shop, so it cannot be added as a manager.|इस नंबर का लॉगिन पहले से किसी दूसरे मालिक की दुकान में है, इसलिए इसे मैनेजर नहीं बनाया जा सकता।|या नंबरचे लॉगिन आधीच दुसऱ्या मालकाच्या दुकानात आहे, त्यामुळे त्याला मॅनेजर म्हणून जोडता येत नाही.
 Close the earlier open Hishob day first. Its closing cash becomes this day's opening cash.|पहले पिछला खुला हिशोब दिन बंद करें। उसकी बंद नकदी इस दिन की शुरुआती नकदी बनेगी।|आधी मागचा उघडा हिशोब दिवस बंद करा. त्याची बंद रोख या दिवसाची सुरुवातीची रोख होईल.
+Describe what is short or damaged.|बताएँ कि क्या कम है या खराब है।|काय कमी आहे किंवा खराब आहे ते लिहा.
+Each photo can be attached only once.|हर फ़ोटो केवल एक बार जोड़ी जा सकती है।|प्रत्येक फोटो फक्त एकदाच जोडता येतो.
+Goods received is turned off for this shop.|इस दुकान के लिए माल प्राप्ति बंद है।|या दुकानासाठी माल प्राप्ती बंद आहे.
+Date received cannot be in the future.|प्राप्ति की तारीख भविष्य की नहीं हो सकती।|प्राप्तीची तारीख भविष्यातील असू शकत नाही.
+A photo is missing or already attached to another delivery. Add it again.|कोई फ़ोटो नहीं मिली या पहले से किसी दूसरी डिलीवरी में जुड़ी है। उसे फिर से जोड़ें।|एखादा फोटो सापडला नाही किंवा आधीच दुसऱ्या डिलिव्हरीला जोडला आहे. तो पुन्हा जोडा.
+Only the owner or the person who recorded this delivery can edit it.|इस डिलीवरी को केवल मालिक या इसे दर्ज करने वाला ही बदल सकता है।|ही डिलिव्हरी फक्त मालक किंवा ती नोंदवणारी व्यक्तीच बदलू शकते.
+This delivery was changed by someone else. Refresh and try again.|यह डिलीवरी किसी और ने बदली है। रीफ़्रेश करके फिर कोशिश करें।|ही डिलिव्हरी दुसऱ्या कोणी बदलली आहे. रिफ्रेश करून पुन्हा प्रयत्न करा.
+Delivery not found|डिलीवरी नहीं मिली|डिलिव्हरी सापडली नाही
+Photo not found|फ़ोटो नहीं मिली|फोटो सापडला नाही
+This photo could not be read. Take it again or choose another image.|यह फ़ोटो पढ़ी नहीं जा सकी। फिर से खींचें या दूसरी तस्वीर चुनें।|हा फोटो वाचता आला नाही. पुन्हा काढा किंवा दुसरी प्रतिमा निवडा.
+This photo is too large. Take it again or choose a smaller image.|यह फ़ोटो बहुत बड़ी है। फिर से खींचें या छोटी तस्वीर चुनें।|हा फोटो खूप मोठा आहे. पुन्हा काढा किंवा लहान प्रतिमा निवडा.

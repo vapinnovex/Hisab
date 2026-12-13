@@ -15,6 +15,8 @@ export type ShopSettings = {
   workers_can_view_attendance: boolean;
   manager_can_access_hishob: boolean;
   manager_can_close_hishob: boolean;
+  goods_received_enabled: boolean;
+  manager_can_record_goods: boolean;
 };
 export type Permissions = {
   manage_staff_payments: boolean;
@@ -31,6 +33,8 @@ export type Permissions = {
   manage_managers: boolean;
   manage_settings: boolean;
   view_own_attendance: boolean;
+  record_goods?: boolean;
+  delete_goods?: boolean;
 };
 
 export type Status = 'PRESENT' | 'ABSENT' | 'HALF_DAY' | 'LEAVE' | 'NOT_MARKED';
@@ -155,6 +159,9 @@ export type TabRoutes = {
 };
 export type Routes = HishobRoutes & {
   RadioSoftReal: undefined;
+  GoodsReceived: undefined;
+  GoodsEntry: { id?: string } | undefined;
+  GoodsDetail: { id: string };
   RadioSoftSetup: undefined;
   RadioSoftBills: undefined;
   StaffDetails: { staffId: string } | undefined;

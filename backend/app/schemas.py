@@ -147,6 +147,9 @@ class ShopSettings(Input):
     workers_can_view_attendance: bool = True
     manager_can_access_hishob: bool = False
     manager_can_close_hishob: bool = False
+    # Goods received is opt-in. Once the owner enables it, managers record deliveries unless turned off.
+    goods_received_enabled: bool = False
+    manager_can_record_goods: bool = True
 
 
 class ShopSettingsUpdate(ShopSettings):
