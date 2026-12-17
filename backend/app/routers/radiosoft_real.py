@@ -25,7 +25,7 @@ from ..radiosoft_real_schemas import (
     RealScope,
     Setup,
 )
-from ..radiosoft_schemas import CollectionAction
+from ..radiosoft_schemas import RealCollectionAction
 from ..real_pairing import pairing_attempt, pairing_hash
 from ..security import current_identity, shop_access, worker_in_shop
 from .radiosoft import connector_request
@@ -652,12 +652,18 @@ def collection_state(bill, c, ledger=None):
     collected = sum(totals.values())
     outstanding = payable - collected if payable is not None else None
     historical = snapshot["business_date"] < c["scope"]["tracking_from"]
-    source_changed = len(bill["versions"]) > 1
-    eligible = payable is not None and not historical and not source_changed
+    # A bill edited in RadioSoft stays collectible: the latest source snapshot is
+    # authoritative, so payable/outstanding are recomputed from it. Receipts made
+    # against an earlier version keep counting; if they now exceed the edited
+    # amount the bill lands in OVERCOLLECTED for review instead.
+    eligible = payable is not None and not historical
+    current_digest = digest(snapshot)
+    recorded_before_edit = any(
+        not receipt["reversed"] and receipt.get("source_snapshot_digest") not in (None, current_digest)
+        for receipt in receipts
+    )
     status = (
-        "SOURCE_REVIEW"
-        if source_changed
-        else "HISTORICAL_REVIEW"
+        "HISTORICAL_REVIEW"
         if historical
         else "AMOUNT_REVIEW"
         if payable is None or payable <= 0 or payable > 1_000_000_000_000
@@ -677,6 +683,8 @@ def collection_state(bill, c, ledger=None):
         "collection_outstanding_paise": outstanding,
         "collection_method_totals": totals,
         "collection_eligible": eligible,
+        "collection_source_version": len(bill["versions"]),
+        "collection_recorded_before_edit": recorded_before_edit,
         "collection_events": [
             {
                 key: receipt[key]
@@ -701,7 +709,11 @@ def apply_real_collection(db, bill, c, body, identity, shop):
     ledger = db.radiosoft_real_collections.find_one({"_id": ledger_id})
     revision = ledger["revision"] if ledger else 1
     events = list((ledger or {}).get("events", []))
-    fingerprint = digest(body.model_dump(mode="json"))
+    request = body.model_dump(mode="json")
+    if request.get("source_version") is None:
+        # Keep request digests identical to those of clients that omit the field.
+        request.pop("source_version", None)
+    fingerprint = digest(request)
     for event in events:
         if event["request_id"] == body.request_id:
             if event["request_digest"] != fingerprint or event["actor_id"] != identity.user["_id"]:
@@ -712,6 +724,13 @@ def apply_real_collection(db, bill, c, body, identity, shop):
     state = collection_state(bill, c, ledger)
     if body.action != "NOTE" and not state["collection_eligible"]:
         raise HTTPException(409, "This bill is historical, changed, or has an ineligible source amount")
+    if (
+        body.action in {"RECEIVE", "MARK_PAID"}
+        and body.source_version is not None
+        and body.source_version != len(bill["versions"])
+    ):
+        # The cashier saw an older RadioSoft amount; make them look at the new one.
+        raise HTTPException(409, "Bill changed. Refresh and review the outstanding amount.")
     allocations = [allocation.model_dump() for allocation in body.allocations]
     if body.action in {"RECEIVE", "MARK_PAID"}:
         outstanding = state["collection_outstanding_paise"]
@@ -741,7 +760,7 @@ def apply_real_collection(db, bill, c, body, identity, shop):
         if not receipt or receipt["reversed"]:
             raise HTTPException(409, "Collection not found or already reversed")
     event = {
-        **body.model_dump(mode="json"),
+        **request,
         "id": body.request_id,
         "allocations": allocations,
         "request_digest": fingerprint,
@@ -948,7 +967,7 @@ def bill_detail(
 def collect_real_bill(
     shop_id: str,
     bill_id: str,
-    body: CollectionAction,
+    body: RealCollectionAction,
     request: Request,
     identity=Depends(current_identity),
     db=Depends(get_db),

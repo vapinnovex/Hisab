@@ -96,6 +96,10 @@ type Bill = {
   collection_outstanding_paise: number | null;
   collection_method_totals: Record<string, number>;
   collection_eligible: boolean;
+  /** Number of RadioSoft versions seen; sent with payments so a stale amount is refused. */
+  collection_source_version?: number;
+  /** A payment still counted on this bill was recorded before its latest RadioSoft edit. */
+  collection_recorded_before_edit?: boolean;
   collection_events: {
     id: string;
     action: string;
@@ -1051,6 +1055,24 @@ function ReviewNotice({ bill }: { bill: Bill }) {
   }
 }
 
+/** A RadioSoft edit does not block collection; it only tells the cashier the amount was updated. */
+function EditedNotice({ bill }: { bill: Bill }) {
+  if (!bill.source_changed || bill.collection_status === 'SOURCE_REVIEW') return null;
+  return (
+    <Notice
+      tone="off"
+      title={t('Edited in RadioSoft')}
+      message={
+        bill.collection_recorded_before_edit
+          ? t(
+              'Amounts use the latest RadioSoft bill. Some payments were recorded before the edit — check the pending amount.',
+            )
+          : t('Amounts use the latest RadioSoft bill.')
+      }
+    />
+  );
+}
+
 function salespeopleOf(bill: Bill) {
   return [
     ...new Set(
@@ -1146,10 +1168,15 @@ function BillCard({
       {meta.length > 0 && <Text style={styles.small}>{meta.join(' · ')}</Text>}
       <AmountBlock bill={bill} />
       <ReviewNotice bill={bill} />
+      <EditedNotice bill={bill} />
       {collectable && <CollectForm base={base} bill={bill} refresh={refresh} />}
       <CompactButton title={t('Open bill {0}', [bill.key.invoice_no])} onPress={open} />
     </View>
   );
+}
+
+function collectsMoney(body: Record<string, unknown>) {
+  return body.action === 'RECEIVE' || body.action === 'MARK_PAID';
 }
 
 /** Idempotent ledger writes: an uncertain request is retried with the same body and request ID. */
@@ -1168,6 +1195,9 @@ function useLedger(base: string, bill: Bill, refresh: () => Promise<void>) {
           request_id: newRequestId(),
           revision: bill.collection_revision,
           allocations: [],
+          ...(collectsMoney(body) && bill.collection_source_version
+            ? { source_version: bill.collection_source_version }
+            : {}),
           ...body,
         };
         onDone.current = done;
@@ -1391,6 +1421,7 @@ function BillDetail({
                 </View>
                 <AmountBlock bill={bill} />
                 <ReviewNotice bill={bill} />
+                <EditedNotice bill={bill} />
               </View>
               {canCollect &&
                 bill.collection_eligible &&

@@ -134,6 +134,12 @@ class CollectionAction(Contract):
         return self
 
 
+class RealCollectionAction(CollectionAction):
+    # Number of RadioSoft versions the client saw. When given, a payment is refused
+    # if the bill was edited since, so a cashier never collects against a stale amount.
+    source_version: Optional[int] = Field(default=None, strict=True, ge=1, le=1_000_000)
+
+
 class DailyEvidence(Contract):
     request_id: str = Field(min_length=8, max_length=100, pattern=r"^[a-zA-Z0-9_-]+$")
     date: date
