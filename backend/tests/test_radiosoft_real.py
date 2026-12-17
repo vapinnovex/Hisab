@@ -213,31 +213,88 @@ def test_real_dev_collections_are_separate_idempotent_and_source_read_only(clien
     assert reversed_result.json()["collection_outstanding_paise"] == 60000
 
 
-def test_source_edit_keeps_real_collection_history_and_blocks_new_entries(client, setup_shop):
+def test_source_edit_keeps_history_and_collects_against_latest_amount(client, setup_shop):
     path, auth, _ = configure(client, setup_shop)
     owner, _, _, _ = setup_shop
     assert send(client, auth, envelope(net="1000.00")).status_code == 200
     bill = client.get(path + "/bills?business_date=2026-11-03", headers=owner).json()["bills"][0]
+    assert bill["collection_source_version"] == 1
+    assert not bill["source_changed"] and not bill["collection_recorded_before_edit"]
     url = path + f"/bills/{bill['id']}/collections"
     receipt = {
         "request_id": "source-edit-receipt",
         "revision": 1,
         "action": "RECEIVE",
         "allocations": [{"method": "CASH", "amount_paise": 40000}],
+        "source_version": 1,
     }
     assert client.post(url, headers=owner, json=receipt).status_code == 200
     assert send(client, auth, envelope(2, "900.00")).status_code == 200
-    changed = client.get(path + "/bills?business_date=2026-11-03", headers=owner).json()["bills"][0]
-    assert changed["collection_status"] == "SOURCE_REVIEW"
+    listing = client.get(path + "/bills?business_date=2026-11-03", headers=owner).json()
+    changed = listing["bills"][0]
+    assert changed["source_changed"]
+    assert changed["collection_eligible"]
+    assert changed["collection_status"] == "PARTIAL"
+    assert changed["collection_payable_paise"] == 90000
     assert changed["collection_collected_paise"] == 40000
-    assert not changed["collection_eligible"]
-    blocked = {
+    assert changed["collection_outstanding_paise"] == 50000
+    assert changed["collection_source_version"] == 2
+    assert changed["collection_recorded_before_edit"]
+    assert listing["counts"]["REVIEW"] == 0 and listing["counts"]["PENDING"] == 1
+    assert listing["summary"]["outstanding_paise"] == 50000
+
+    # A client that still shows the pre-edit amount is asked to refresh.
+    stale = {
         "request_id": "source-edit-receipt-2",
         "revision": 2,
         "action": "RECEIVE",
         "allocations": [{"method": "CASH", "amount_paise": 10000}],
+        "source_version": 1,
     }
-    assert client.post(url, headers=owner, json=blocked).status_code == 409
+    assert client.post(url, headers=owner, json=stale).status_code == 409
+    fresh = {**stale, "request_id": "source-edit-receipt-3", "source_version": 2}
+    assert client.post(url, headers=owner, json=fresh).status_code == 200
+    # Clients that do not send a version are still capped by the latest outstanding.
+    over = {
+        "request_id": "source-edit-receipt-4",
+        "revision": 3,
+        "action": "RECEIVE",
+        "allocations": [{"method": "UPI", "amount_paise": 50000}],
+    }
+    assert client.post(url, headers=owner, json=over).status_code == 409
+    paid = {"request_id": "source-edit-mark-paid", "revision": 3, "action": "MARK_PAID"}
+    result = client.post(url, headers=owner, json=paid)
+    assert result.status_code == 200, result.text
+    assert result.json()["collection_status"] == "PAID"
+    assert result.json()["collection_collected_paise"] == 90000
+
+
+def test_source_edit_below_collected_amount_goes_to_review(client, setup_shop):
+    path, auth, _ = configure(client, setup_shop)
+    owner, _, _, _ = setup_shop
+    assert send(client, auth, envelope(net="1000.00")).status_code == 200
+    bill = client.get(path + "/bills?business_date=2026-11-03", headers=owner).json()["bills"][0]
+    url = path + f"/bills/{bill['id']}/collections"
+    paid = {"request_id": "edit-down-paid", "revision": 1, "action": "MARK_PAID"}
+    assert client.post(url, headers=owner, json=paid).status_code == 200
+    assert send(client, auth, envelope(2, "800.00")).status_code == 200
+    listing = client.get(path + "/bills?business_date=2026-11-03", headers=owner).json()
+    changed = listing["bills"][0]
+    assert changed["collection_status"] == "OVERCOLLECTED"
+    assert changed["collection_outstanding_paise"] == -20000
+    assert listing["counts"]["REVIEW"] == 1
+    # The excess entry can still be corrected.
+    reverse = {
+        "request_id": "edit-down-reverse",
+        "revision": 2,
+        "action": "REVERSE",
+        "collection_id": "edit-down-paid",
+        "reason": "Bill reduced in RadioSoft",
+    }
+    result = client.post(url, headers=owner, json=reverse)
+    assert result.status_code == 200, result.text
+    assert result.json()["collection_status"] == "AWAITING_COLLECTION"
+    assert not result.json()["collection_recorded_before_edit"]
 
 
 def test_real_collection_manager_grant_is_separate_from_view_and_corrections(client, setup_shop):

@@ -1820,5 +1820,8 @@
   "Managers can record deliveries": "मॅनेजर डिलिव्हरी नोंदवू शकतात",
   "Adds Goods received to the home screen. It is a record of arrivals only and does not change stock, the cashbook or supplier dues. Turning it off hides the register; saved deliveries are kept.": "होम स्क्रीनवर माल आवक जोडते. ही फक्त आलेल्या मालाची नोंद आहे आणि स्टॉक, कॅशबुक किंवा सप्लायर बाकी बदलत नाही. बंद केल्यावर रजिस्टर लपते; जतन केलेल्या डिलिव्हरी राहतात.",
   "Photo attached": "फोटो जोडला",
-  "Uploading photo": "फोटो अपलोड होत आहे"
+  "Uploading photo": "फोटो अपलोड होत आहे",
+  "Edited in RadioSoft": "RadioSoft मध्ये बदलले",
+  "Amounts use the latest RadioSoft bill.": "रकमा RadioSoft च्या नवीनतम बिलानुसार आहेत.",
+  "Amounts use the latest RadioSoft bill. Some payments were recorded before the edit — check the pending amount.": "रकमा RadioSoft च्या नवीनतम बिलानुसार आहेत. काही पेमेंट बदलापूर्वी नोंदवली होती — बाकी रक्कम तपासा."
 }
